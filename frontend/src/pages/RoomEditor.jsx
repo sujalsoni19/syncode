@@ -11,9 +11,12 @@ import { Separator } from "@/components/ui/separator";
 import getGuestId from "@/utils/getGuestId.js";
 import { toast } from "react-hot-toast";
 import DialogueBox from "@/components/DialogueBox.jsx";
-import { runCode } from "@/api/room.api.js";
 import { getFileExtension } from "@/utils/getFileExtension.js";
-import { getSingleRoomDetails } from "@/api/room.api.js";
+import {
+  runCode,
+  getSingleRoomDetails,
+  getPistonStatus,
+} from "@/api/room.api.js";
 
 function RoomEditor() {
   const { roomId } = useParams();
@@ -25,6 +28,20 @@ function RoomEditor() {
   const [executions, setExecutions] = useState([]);
   const [stdin, setStdin] = useState("");
   const [isRunning, setIsRunning] = useState(false);
+
+  const [pistonReady, setPistonReady] = useState(false);
+  const [cooldown, setCooldown] = useState(false);
+
+  useEffect(() => {
+    const check = () =>
+      getPistonStatus()
+        .then((res) => setPistonReady(res.data.ready))
+        .catch(() => setPistonReady(false));
+
+    check();
+    const id = setInterval(check, 30000);
+    return () => clearInterval(id);
+  }, []);
 
   // dialogue box states
   const [openCloseRoomDialog, setOpenCloseRoomDialog] = useState(false);
@@ -308,7 +325,16 @@ function RoomEditor() {
   };
 
   const handleRunCode = async () => {
-    if (isRunning) return;
+    if (isRunning || cooldown || isClosed) return;
+
+    const needsPiston = ["c", "cpp", "java", "go"].includes(
+      languageRef.current,
+    );
+    if (needsPiston && !pistonReady) {
+      toast.error("Compiler service is unavailable");
+      return;
+    }
+
     try {
       setIsRunning(true);
       await runCode(roomId, {
@@ -320,8 +346,14 @@ function RoomEditor() {
       setIsOutputOpen(true);
     } catch (error) {
       console.log("Error running code: ", error);
-      toast.error(error?.response?.data || "Failed to run code");
+      toast.error(error?.response?.data?.message || "Failed to run code");
       setIsRunning(false);
+
+      if (error?.response?.status === 429) {
+        const secs = Number(error.response.headers["retry-after"]) || 10;
+        setCooldown(true);
+        setTimeout(() => setCooldown(false), secs * 1000);
+      }
     }
   };
 
@@ -363,6 +395,8 @@ function RoomEditor() {
         onDownload={handleDownloadCode}
         onToggleOutput={() => setIsOutputOpen((current) => !current)}
         isClosed={isClosed}
+        pistonReady={pistonReady}
+        cooldown={cooldown}
       />
       {!isClosed && (
         <div>

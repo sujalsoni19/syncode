@@ -35,6 +35,8 @@ const languages = [
   "go",
 ];
 
+const pistonOnly = ["java", "cpp", "c", "go"];
+
 function AnimatedButton({ children }) {
   return (
     <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }}>
@@ -49,18 +51,23 @@ function NavbarIconButton({
   icon,
   onClick,
   isClosed = false,
+  blockedReason,
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className={isClosed ? "cursor-not-allowed" : "cursor-pointer"}>
+        <span
+          className={
+            isClosed || blockedReason ? "cursor-not-allowed" : "cursor-pointer"
+          }
+        >
           <AnimatedButton>
             <Button
               type="button"
               variant="outline"
               size="icon"
               onClick={onClick}
-              disabled={isClosed}
+              disabled={isClosed || Boolean(blockedReason)}
               className={`${className} disabled:opacity-50`}
             >
               {icon}
@@ -70,7 +77,7 @@ function NavbarIconButton({
       </TooltipTrigger>
 
       <TooltipContent sideOffset={6}>
-        {isClosed ? "Disabled in read-only mode" : label}
+        {isClosed ? "Disabled in read-only mode" : blockedReason || label}
       </TooltipContent>
     </Tooltip>
   );
@@ -88,7 +95,15 @@ function EditorNavbar({
   isOutputOpen,
   onToggleOutput,
   isClosed,
+  pistonReady = false,
+  cooldown = false,
 }) {
+  const runBlockedReason = cooldown
+    ? "Run limit reached, please wait"
+    : !pistonReady && pistonOnly.includes(language)
+      ? "Compiler service is unavailable"
+      : "";
+
   const inviteLink = `${window.location.origin}/room/${roomId}`;
 
   const copyText = (text) => {
@@ -130,6 +145,7 @@ function EditorNavbar({
             {languages.map((item) => (
               <DropdownMenuItem
                 key={item}
+                disabled={!pistonReady && pistonOnly.includes(item)}
                 className="capitalize focus:bg-zinc-800"
                 onClick={() => onLanguageChange(item)}
               >
@@ -149,6 +165,7 @@ function EditorNavbar({
           icon={<Play className="size-4 text-white fill-white" />}
           className="bg-emerald-500/70 hover:bg-emerald-500/90 border-emerald-500/30"
           onClick={onCodeRun}
+          blockedReason={runBlockedReason}
           isClosed={isClosed}
         />
 
