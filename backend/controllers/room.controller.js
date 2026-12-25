@@ -6,6 +6,7 @@ import api from "../config/axios.js";
 import { languageMap } from "../utils/languageMap.js";
 import { Room } from "../models/room.model.js";
 import { getIO } from "../sockets/io.js";
+import { pistonLanguages, runWithPiston } from "../utils/piston.js";
 
 import { spawn } from "child_process";
 import fs from "fs/promises";
@@ -168,6 +169,11 @@ const runCode = asyncHandler(async (req, res) => {
 
   // LOCAL EXECUTION (JS / TS)
   if (language === "javascript" || language === "typescript") {
+    // unsafe outside your own machine: never set this on a server
+    if (process.env.ENABLE_LOCAL_JS !== "true") {
+      throw new ApiError(503, "JavaScript/TypeScript execution is disabled");
+    }
+
     const output = await runLocalCode(language, code, stdin);
 
     data = {
@@ -175,6 +181,11 @@ const runCode = asyncHandler(async (req, res) => {
       memory: null,
       cpuTime: null,
     };
+  } else if (Object.hasOwn(pistonLanguages, language)) {
+    if (code.length > 20000) {
+      throw new ApiError(400, "Code too large");
+    }
+    data = await runWithPiston(language, code, stdin);
   } else {
     const mappedLanguage = languageMap[language];
 
@@ -274,4 +285,11 @@ const deleteRoom = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, {}, "Room deleted successfully"));
 });
 
-export { createRoom, joinRoom, runCode, getRoomsDetails, getRoomDetails, deleteRoom };
+export {
+  createRoom,
+  joinRoom,
+  runCode,
+  getRoomsDetails,
+  getRoomDetails,
+  deleteRoom,
+};
