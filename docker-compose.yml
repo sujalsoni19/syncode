@@ -1,13 +1,29 @@
+# Repo root. Local development: Piston only
 services:
   piston:
     image: ghcr.io/engineer-man/piston
+    restart: unless-stopped
     privileged: true
     ports:
-      - "127.0.0.1:2000:2000"
+      - "127.0.0.1:2000:2000" # this machine only
     volumes:
       - piston_packages:/piston/packages
     tmpfs:
-      - /tmp:exec
-
+      - /tmp:exec,size=256m
+    mem_limit: 1300m
+    environment:
+      - PISTON_DISABLE_NETWORKING=true
+      - PISTON_MAX_CONCURRENT_JOBS=1
+      - PISTON_OUTPUT_MAX_SIZE=65536
+      - PISTON_MAX_PROCESS_COUNT=64
+      - PISTON_MAX_FILE_SIZE=10000000
+      - PISTON_COMPILE_TIMEOUT=15000
+      - PISTON_COMPILE_CPU_TIME=10000
+      - PISTON_RUN_TIMEOUT=5000
+      - PISTON_RUN_CPU_TIME=3000
+      - PISTON_COMPILE_MEMORY_LIMIT=536870912
+      - PISTON_RUN_MEMORY_LIMIT=268435456
+    logging:
+      options: { max-size: "10m", max-file: "3" }
 volumes:
   piston_packages:
