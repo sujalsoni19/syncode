@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { changePassword } from "@/api/user.api.js";
 import { toast } from "react-hot-toast";
+import { usePasswordVisibility } from "@/utils/usePasswordVisibility.jsx";
 
 const changePasswordSchema = z
   .object({
@@ -20,6 +21,8 @@ const changePasswordSchema = z
 export default function Cpassword() {
   const [serverError, setServerError] = useState("");
   const navigate = useNavigate();
+  const oldPasswordVisibility = usePasswordVisibility();
+  const newPasswordVisibility = usePasswordVisibility();
 
   const {
     register,
@@ -55,12 +58,16 @@ export default function Cpassword() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
             <label className="text-sm text-zinc-400">Old password</label>
-            <input
-              type="password"
-              {...register("oldpassword")}
-              className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 outline-none focus:border-emerald-400"
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <input
+                type={oldPasswordVisibility.passwordType}
+                {...register("oldpassword")}
+                className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 pr-10 outline-none focus:border-emerald-400"
+                placeholder="••••••••"
+              />
+
+              <oldPasswordVisibility.PasswordVisibilityButton />
+            </div>
             {errors.oldpassword && (
               <p className="text-sm text-red-400">
                 {errors.oldpassword.message}
@@ -70,12 +77,16 @@ export default function Cpassword() {
 
           <div>
             <label className="text-sm text-zinc-400">New password</label>
-            <input
-              type="password"
-              {...register("newpassword")}
-              className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 outline-none focus:border-emerald-400"
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <input
+                type={newPasswordVisibility.passwordType}
+                {...register("newpassword")}
+                className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 pr-10 outline-none focus:border-emerald-400"
+                placeholder="••••••••"
+              />
+
+              <newPasswordVisibility.PasswordVisibilityButton />
+            </div>
             {errors.newpassword && (
               <p className="text-sm text-red-400">
                 {errors.newpassword.message}

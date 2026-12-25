@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { resetPassword } from "@/api/user.api.js";
 import { toast } from "react-hot-toast";
+import { usePasswordVisibility } from "@/utils/usePasswordVisibility.jsx";
 
 const resetPasswordSchema = z
   .object({
@@ -23,6 +24,9 @@ export default function Rpassword() {
   const [serverError, setServerError] = useState("");
   const { token } = useParams();
   const navigate = useNavigate();
+
+  const newPasswordVisibility = usePasswordVisibility();
+  const confirmPasswordVisibility = usePasswordVisibility();
 
   const {
     register,
@@ -58,12 +62,16 @@ export default function Rpassword() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
             <label className="text-sm text-zinc-400">Password</label>
-            <input
-              type="password"
-              {...register("newPassword")}
-              className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 outline-none focus:border-emerald-400"
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <input
+                type={newPasswordVisibility.passwordType}
+                {...register("newPassword")}
+                className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 pr-10 outline-none focus:border-emerald-400"
+                placeholder="••••••••"
+              />
+
+              <newPasswordVisibility.PasswordVisibilityButton />
+            </div>
             {errors.newPassword && (
               <p className="text-sm text-red-400">
                 {errors.newPassword.message}
@@ -73,12 +81,16 @@ export default function Rpassword() {
 
           <div>
             <label className="text-sm text-zinc-400">Confirm password</label>
-            <input
-              type="password"
-              {...register("confirmPassword")}
-              className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 outline-none focus:border-emerald-400"
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <input
+                type={confirmPasswordVisibility.passwordType}
+                {...register("confirmPassword")}
+                className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 pr-10 outline-none focus:border-emerald-400"
+                placeholder="••••••••"
+              />
+
+              <confirmPasswordVisibility.PasswordVisibilityButton />
+            </div>
             {errors.confirmPassword && (
               <p className="text-sm text-red-400">
                 {errors.confirmPassword.message}

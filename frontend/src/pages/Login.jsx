@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useUsercontext } from "@/context/userContext.jsx";
 import { loginUser } from "@/api/user.api.js";
 import { toast } from "react-hot-toast";
+import { usePasswordVisibility } from "@/utils/usePasswordVisibility.jsx";
 
 const loginSchema = z.object({
   email: z.email("Invalid email address"),
@@ -17,6 +18,7 @@ export default function Login() {
   const [serverError, setServerError] = useState("");
   const navigate = useNavigate();
   const { setUser } = useUsercontext();
+  const { passwordType, PasswordVisibilityButton } = usePasswordVisibility();
 
   const {
     register,
@@ -82,12 +84,16 @@ export default function Login() {
                 forgot password?
               </Link>
             </div>
-            <input
-              type="password"
-              {...register("password")}
-              className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 outline-none focus:border-emerald-400"
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <input
+                type={passwordType}
+                {...register("password")}
+                className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 pr-10 outline-none focus:border-emerald-400"
+                placeholder="••••••••"
+              />
+
+              <PasswordVisibilityButton />
+            </div>
             {errors.password && (
               <p className="text-sm text-red-400">{errors.password.message}</p>
             )}

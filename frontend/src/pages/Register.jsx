@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { registerUser } from "@/api/user.api.js";
 import { toast } from "react-hot-toast";
+import { usePasswordVisibility } from "@/utils/usePasswordVisibility.jsx";
 
 const registerSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters").max(30),
@@ -19,6 +20,7 @@ const registerSchema = z.object({
 export default function Register() {
   const [serverError, setServerError] = useState("");
   const navigate = useNavigate();
+  const { passwordType, PasswordVisibilityButton } = usePasswordVisibility();
   const {
     register,
     handleSubmit,
@@ -101,12 +103,16 @@ export default function Register() {
           {/* Password */}
           <div>
             <label className="text-sm text-zinc-400">Password</label>
-            <input
-              type="password"
-              {...register("password")}
-              className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 outline-none focus:border-emerald-400"
-              placeholder="••••••••"
-            />
+            <div className="relative">
+              <input
+                type={passwordType}
+                {...register("password")}
+                className="mt-1 w-full rounded-md border border-white/10 bg-zinc-800 px-3 py-2 pr-10 outline-none focus:border-emerald-400"
+                placeholder="••••••••"
+              />
+
+              <PasswordVisibilityButton />
+            </div>
             {errors.password && (
               <p className="text-sm text-red-400">{errors.password.message}</p>
             )}
