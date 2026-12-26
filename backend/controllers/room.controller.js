@@ -157,6 +157,8 @@ const joinRoom = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, room, "room joined successfully"));
 });
 
+// const busyRooms = new Set();
+
 const runCode = asyncHandler(async (req, res) => {
   const { roomId } = req.params;
   const { language, code, stdin, executedBy } = req.body;
@@ -185,7 +187,15 @@ const runCode = asyncHandler(async (req, res) => {
     if (code.length > 20000) {
       throw new ApiError(400, "Code too large");
     }
-    data = await runWithPiston(language, code, stdin);
+    if (busyRooms.has(roomId)) {
+      throw new ApiError(429, "This room already has a program running");
+    }
+    busyRooms.add(roomId);
+    try {
+      data = await runWithPiston(language, code, stdin);
+    } finally {
+      busyRooms.delete(roomId); // always free the room
+    }
   } else {
     const mappedLanguage = languageMap[language];
 

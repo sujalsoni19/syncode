@@ -1,22 +1,38 @@
 import ApiError from "./ApiError.js";
 
 export const pistonLanguages = { c: "c", cpp: "c++", java: "java", go: "go" };
-
-const MAX_ACTIVE = 1; // matches PISTON_MAX_CONCURRENT_JOBS
-let active = 0;
-
 const fileNames = {
-  c: "main.c",
-  cpp: "main.cpp",
-  java: "Main.java",
-  go: "main.go",
+  c: "main",
+  cpp: "main",
+  java: "Main",
+  go: "main",
+};
+
+const MAX_ACTIVE = 1; // runs at once
+const MAX_WAITING = 3; // runs allowed to wait
+let active = 0;
+const waiting = [];
+
+const acquire = async () => {
+  if (active < MAX_ACTIVE) {
+    active++;
+    return;
+  }
+  if (waiting.length >= MAX_WAITING) {
+    throw new ApiError(429, "Server is busy. Try again in a few seconds.");
+  }
+  await new Promise((resolve) => waiting.push(resolve)); // pause here
+};
+
+const release = () => {
+  const next = waiting.shift();
+  if (next)
+    next(); // pass the slot on
+  else active--;
 };
 
 export const runWithPiston = async (language, code, stdin = "") => {
-  if (active >= MAX_ACTIVE) {
-    throw new ApiError(429, "Server is busy. Try again in a few seconds.");
-  }
-  active++;
+  await acquire();
 
   let result;
   try {
@@ -37,7 +53,7 @@ export const runWithPiston = async (language, code, stdin = "") => {
     console.error("Piston error:", error.message);
     throw new ApiError(502, "Code execution service is unavailable");
   } finally {
-    active--;
+    release();
   }
 
   const { compile, run } = result;
@@ -49,7 +65,10 @@ export const runWithPiston = async (language, code, stdin = "") => {
     };
   }
 
-  let output = run.output.replace(/Sandbox keeper received fatal signal \d+\n?/g, "");
+  let output = run.output.replace(
+    /Sandbox keeper received fatal signal \d+\n?/g,
+    "",
+  );
   if (run.signal === "SIGKILL") {
     output += "\nExecution stopped: time or memory limit exceeded";
   }
