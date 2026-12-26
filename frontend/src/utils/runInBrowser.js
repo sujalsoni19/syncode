@@ -70,13 +70,19 @@ onmessage = async ({ data: { language, code, stdin } }) => {
     if (language === "python") await runPython(code, stdin);
     else await runJs(code, stdin);
   } catch (error) {
-    out(language === "python" ? error.message : show(error));
+    if (language === "python") {
+  const start = error.message.indexOf('File "<exec>"');
+  out(start >= 0 ? error.message.slice(start) : error.message);
+} else {
+  out(show(error));
+}
   }
   postMessage({ type: "done" });
 };
 `;
 
-const frameHtml = `<script>
+const frameHtml = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src blob:; connect-src https://cdn.jsdelivr.net">
+<script>
 const url = URL.createObjectURL(new Blob([${JSON.stringify(workerSource).replace(/</g, "\\u003c")}], { type: "text/javascript" }));
 const worker = new Worker(url);
 worker.onmessage = (e) => parent.postMessage(e.data, "*");
@@ -121,6 +127,7 @@ export async function runInBrowser(language, code, stdin = "") {
   return new Promise((resolve) => {
     let output = "";
     let timer;
+    let started = false;
 
     const finish = (extra = "", destroy = false) => {
       clearTimeout(timer);
@@ -136,8 +143,11 @@ export async function runInBrowser(language, code, stdin = "") {
     const onMessage = (e) => {
       if (e.source !== frame.contentWindow) return;
       const { type, text } = e.data || {};
-      if (type === "out") output += text;
-      if (type === "started") {
+      if (type === "out" && output.length < MAX_OUTPUT) {
+        output += String(text).slice(0, MAX_OUTPUT);
+      }
+      if (type === "started" && !started) {
+        started = true;
         clearTimeout(timer);
         timer = setTimeout(
           () => finish("\nExecution timed out (5s limit)", true),
