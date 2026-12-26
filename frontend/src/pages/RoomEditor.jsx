@@ -17,6 +17,7 @@ import {
   getSingleRoomDetails,
   getPistonStatus,
 } from "@/api/room.api.js";
+import { runInBrowser } from "@/utils/runInBrowser.js";
 
 function RoomEditor() {
   const { roomId } = useParams();
@@ -327,6 +328,27 @@ function RoomEditor() {
   const handleRunCode = async () => {
     if (isRunning || cooldown || isClosed) return;
 
+    const lang = languageRef.current;
+
+    if (["javascript", "typescript", "python"].includes(lang)) {
+      setIsRunning(true);
+      setIsOutputOpen(true);
+      try {
+        const output = await runInBrowser(lang, codeRef.current, stdin);
+        socket.emit("code-output", {
+          output,
+          stdin,
+          executedBy: currentUser?.name,
+        });
+      } catch (error) {
+        console.log("Error running code: ", error);
+        toast.error("Failed to run code");
+      } finally {
+        setIsRunning(false);
+      }
+      return;
+    }
+
     const needsPiston = ["c", "cpp", "java", "go"].includes(
       languageRef.current,
     );
@@ -535,7 +557,7 @@ function RoomEditor() {
                           handleRunCode();
                         }
                       }}
-                      placeholder="Program input (stdin)"
+                      placeholder="Program input (stdin): Enter all required input before clicking Run."
                       className="w-full bg-zinc-900 text-zinc-300 text-xs px-2 py-1 rounded outline-none resize-none"
                       rows={2}
                     />
