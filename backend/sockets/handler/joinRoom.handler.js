@@ -12,8 +12,40 @@ import generateColor from "../../utils/generateColors.js";
 import { latestCode } from "./codeChange.handler.js";
 import { latestLanguage } from "./languageChange.handler.js";
 
+import { Room } from "../../models/room.model.js";
+
+const sendRoomState = (socket, roomId, hasOthers) => {
+  if (latestCode[roomId] !== undefined) {
+    // the server's copy is always available
+    socket.emit("sync-code", {
+      code: latestCode[roomId],
+      language: latestLanguage[roomId] || "javascript",
+    });
+    return;
+  }
+  if (latestLanguage[roomId]) {
+    socket.emit("language-change", { language: latestLanguage[roomId] });
+  }
+  if (hasOthers) socket.to(roomId).emit("request-sync-code", socket.id);
+};
+
 const joinRoom = (socket, io) => {
-  socket.on("join-room", ({ roomId, userId, name }) => {
+  socket.on("join-room", async (payload) => {
+    const { roomId, userId, name } = payload || {};
+    if (typeof roomId !== "string" || typeof userId !== "string") return;
+
+    try {
+      const exists = await Room.exists({ roomId, isActive: true });
+      if (!exists) {
+        socket.emit("kicked", { message: "Room not found or closed" });
+        return;
+      }
+    } catch (error) {
+      console.error("Join failed:", error);
+      return;
+    }
+
+    if (!socket.connected) return; // they left while we were checking
 
     const participants = getParticipants(roomId);
     const alreadyJoined = participants.find((p) => p.userId === userId);
@@ -43,13 +75,7 @@ const joinRoom = (socket, io) => {
       const roomParticipants = getParticipants(roomId);
 
       // if other users exist → ask them to sync
-      if (roomParticipants.length > 1) {
-        socket.to(roomId).emit("request-sync-code", socket.id);
-      } 
-      // fallback → send server stored code
-      else if (latestCode[roomId]) {
-        socket.emit("sync-code", { code: latestCode[roomId], language: latestLanguage[roomId] || "javascript" });
-      }
+      sendRoomState(socket, roomId, roomParticipants.length > 1);
 
       socket.nsp.to(roomId).emit("participants", roomParticipants);
 
@@ -92,15 +118,7 @@ const joinRoom = (socket, io) => {
     socket.emit("timeline-history", getTimeline(roomId));
 
     // CODE SYNC LOGIC
-    if (updatedParticipants.length > 1) {
-      // ask existing users to sync code
-      socket.to(roomId).emit("request-sync-code", socket.id);
-    } else {
-      // only user in room → send stored code
-      if (latestCode[roomId]) {
-        socket.emit("sync-code", { code: latestCode[roomId], language: latestLanguage[roomId] || "javascript" });
-      }
-    }
+    sendRoomState(socket, roomId, updatedParticipants.length > 1);
 
     socket.nsp.to(roomId).emit("participants", updatedParticipants);
 
