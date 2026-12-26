@@ -33,6 +33,32 @@ function RoomEditor() {
   const [pistonReady, setPistonReady] = useState(false);
   const [cooldown, setCooldown] = useState(false);
 
+  // to handle leaving room on unmount
+  const leaveTimer = useRef(null);
+  useEffect(() => {
+    clearTimeout(leaveTimer.current);
+
+    return () => {
+      leaveTimer.current = setTimeout(() => {
+        if (socket.connected) socket.emit("leave-room");
+      }, 0);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onHide = () => socket.disconnect();
+    const onShow = (e) => {
+      if (e.persisted) socket.connect(); // page restored by Back/Forward
+    };
+
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, []);
+
   useEffect(() => {
     const check = () =>
       getPistonStatus()
@@ -66,6 +92,9 @@ function RoomEditor() {
   // room details
   const [isClosed, setIsClosed] = useState(false);
   const [roomData, setRoomData] = useState(null);
+
+  // to show limits
+  const [showLimits, setShowLimits] = useState(false);
 
   const navigate = useNavigate();
 
@@ -380,13 +409,18 @@ function RoomEditor() {
   };
 
   const handleDownloadCode = () => {
-    const blob = new Blob([codeRef.current], { type: "text/plain" });
+    const downloadCode = isClosed ? roomData?.code || "" : codeRef.current;
+    const downloadLang = isClosed
+      ? roomData?.language || "javascript"
+      : languageRef.current;
+
+    const blob = new Blob([downloadCode], { type: "text/plain" });
 
     const url = URL.createObjectURL(blob);
 
     const a = document.createElement("a");
     a.href = url;
-    a.download = `syncode.${getFileExtension(languageRef.current)}`;
+    a.download = `syncode-${roomId}.${getFileExtension(downloadLang)}`;
 
     document.body.appendChild(a);
     a.click();
@@ -494,7 +528,16 @@ function RoomEditor() {
                   {" "}
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2 text-zinc-500">
-                    <span>&gt; Program Output</span>
+                    <div className="flex items-center gap-3">
+                      <span>&gt; Program Output</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowLimits((open) => !open)}
+                        className="text-xs text-zinc-400 hover:text-zinc-200"
+                      >
+                        ⓘ Limits
+                      </button>
+                    </div>
 
                     <button
                       onClick={() => setExecutions([])}
@@ -503,6 +546,23 @@ function RoomEditor() {
                       Clear
                     </button>
                   </div>
+                  {/* Limits info */}
+                  {showLimits && (
+                    <div className="border-b border-zinc-800 px-4 py-2 text-xs text-zinc-400 space-y-1">
+                      <p>
+                        JS, TS, Python: run in your browser. 5s per run, about
+                        64 KB output.
+                      </p>
+                      <p>
+                        C, C++, Java, Go: 5s run time, 256 MB memory, 20,000
+                        characters of code.
+                      </p>
+                      <p>
+                        Server runs: 5/min and 60/hour per network, 10/min per
+                        room, one at a time per room.
+                      </p>
+                    </div>
+                  )}
                   {/* Output history */}
                   <div
                     ref={terminalRef}

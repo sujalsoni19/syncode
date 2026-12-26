@@ -22,7 +22,7 @@ function ParticipantsPanel({
     <Card className="h-full rounded-lg border border-zinc-800 bg-zinc-900 py-0 text-zinc-100 ring-0">
       <CardHeader className="border-b border-zinc-800 px-4 py-4">
         <CardTitle className="text-sm font-semibold">
-          Participants ({participants.length})
+          Participants: <span>{participants.length}/10</span>
         </CardTitle>
       </CardHeader>
 
