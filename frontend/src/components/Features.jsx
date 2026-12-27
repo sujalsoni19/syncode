@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Code2, MousePointer2, RadioTower, Zap } from "lucide-react";
+import { Code2, MousePointer2, RadioTower, Zap, Play, ShieldCheck } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 
@@ -27,6 +27,18 @@ const features = [
     title: "Browser-first",
     description:
       "Open the editor, join the room, and start coding without installing tools.",
+  },
+  {
+    icon: Play,
+    title: "Run 7 languages",
+    description:
+      "Run C, C++, Java, Go, JavaScript, TypeScript and Python without installing anything.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Isolated runs",
+    description:
+      "Code runs in a sandbox, either in your browser or in a container on our server.",
   },
 ];
 
@@ -69,7 +81,7 @@ export function Features() {
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.25 }}
-        className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
       >
         {features.map((feature) => {
           const Icon = feature.icon;

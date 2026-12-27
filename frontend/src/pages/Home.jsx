@@ -27,6 +27,7 @@ export default function Home() {
       navigate(`/room/${roomId}`);
     } catch (error) {
       console.log("error while creating room: ", error);
+      toast.error("Couldn't create the room. Please try again.");
     }
   };
 
@@ -67,7 +68,7 @@ export default function Home() {
             Welcome, {user?.username || "User"}
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-zinc-400 sm:text-base">
-            Create a room or join one with a 8-digit code shared by the host.
+            Create a room or join one with a 8-character code shared by the host.
           </p>
         </div>
       </motion.div>
@@ -116,12 +117,12 @@ export default function Home() {
 
             <CardContent className="flex flex-col gap-4">
               <p className="text-sm text-zinc-400">
-                Ask the host to share the 8-digit code, then enter it below.
+                Ask the host to share the 8-character code, then enter it below.
               </p>
 
               <div className="rounded-2xl border border-cyan-400/15 bg-black/20 p-4">
                 <p className="text-sm font-medium text-white">
-                  Enter your 8-digit room code
+                  Enter your 8-character room code
                 </p>
                 <p className="mt-1 text-xs leading-5 text-zinc-400">
                   Only alphanumeric codes are accepted. If you do not have one
