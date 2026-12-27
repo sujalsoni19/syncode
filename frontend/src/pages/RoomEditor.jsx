@@ -18,6 +18,7 @@ import {
   getPistonStatus,
 } from "@/api/room.api.js";
 import { runInBrowser } from "@/utils/runInBrowser.js";
+import DownloadDialog from "@/components/DownloadDialog.jsx";
 
 function RoomEditor() {
   const { roomId } = useParams();
@@ -32,6 +33,9 @@ function RoomEditor() {
 
   const [pistonReady, setPistonReady] = useState(false);
   const [cooldown, setCooldown] = useState(false);
+
+  // for download dialog
+  const [openDownload, setOpenDownload] = useState(false);
 
   // to handle leaving room on unmount
   const leaveTimer = useRef(null);
@@ -188,7 +192,9 @@ function RoomEditor() {
 
   // join room
   useEffect(() => {
+    // wait for this room's details, and join only if it's open
     if (loading || isClosed) return;
+    if (roomData?.roomId !== roomId || !roomData.isActive) return;
 
     const joinRoom = () => {
       socket.emit("join-room", {
@@ -207,7 +213,7 @@ function RoomEditor() {
     return () => {
       socket.off("connect", joinRoom);
     };
-  }, [roomId, user, loading, isClosed]);
+  }, [roomId, user, loading, isClosed, roomData]);
 
   // listeners
   useEffect(() => {
@@ -408,7 +414,7 @@ function RoomEditor() {
     }
   };
 
-  const handleDownloadCode = () => {
+  const handleDownloadCode = (fileName) => {
     const downloadCode = isClosed ? roomData?.code || "" : codeRef.current;
     const downloadLang = isClosed
       ? roomData?.language || "javascript"
@@ -420,7 +426,8 @@ function RoomEditor() {
 
     const a = document.createElement("a");
     a.href = url;
-    a.download = `syncode-${roomId}.${getFileExtension(downloadLang)}`;
+    // a.download = `syncode-${roomId}.${getFileExtension(downloadLang)}`;
+    a.download = fileName;
 
     document.body.appendChild(a);
     a.click();
@@ -448,7 +455,7 @@ function RoomEditor() {
         onCloseRoom={handleCloseRoom}
         isOutputOpen={isOutputOpen}
         onCodeRun={handleRunCode}
-        onDownload={handleDownloadCode}
+        onDownload={() => setOpenDownload(true)}
         onToggleOutput={() => setIsOutputOpen((current) => !current)}
         isClosed={isClosed}
         pistonReady={pistonReady}
@@ -475,7 +482,15 @@ function RoomEditor() {
           />
         </div>
       )}
-
+      <DownloadDialog
+        open={openDownload}
+        onOpenChange={setOpenDownload}
+        defaultName={`syncode-${roomId}`}
+        extension={getFileExtension(
+          isClosed ? roomData?.language || "javascript" : language,
+        )}
+        onDownload={handleDownloadCode}
+      />
       <main className="flex min-h-0 flex-1">
         {!isClosed && (
           <aside className="flex w-1/5 min-w-64 flex-col border-r border-zinc-800 bg-zinc-950 p-3">
@@ -550,16 +565,26 @@ function RoomEditor() {
                   {showLimits && (
                     <div className="border-b border-zinc-800 px-4 py-2 text-xs text-zinc-400 space-y-1">
                       <p>
-                        JS, TS, Python: run in your browser. 5s per run, about
-                        64 KB output.
+                        <b>Time:</b> a program is stopped if it runs longer than
+                        5 seconds.
                       </p>
                       <p>
-                        C, C++, Java, Go: 5s run time, 256 MB memory, 20,000
-                        characters of code.
+                        <b>JavaScript, TypeScript, Python:</b> run on your own
+                        device, with no limit on the number of runs.
                       </p>
                       <p>
-                        Server runs: 5/min and 60/hour per network, 10/min per
-                        room, one at a time per room.
+                        <b>C, C++, Java, Go:</b> run on our server. You can run
+                        5 times a minute and 60 times an hour. People on the
+                        same Wi-Fi may share this.
+                      </p>
+                      <p>
+                        <b>In a room:</b> up to 10 people. Server languages
+                        allow one run at a time, and 10 a minute.
+                      </p>
+                      <p>
+                        <b>Size:</b> very long output is cut off. Server
+                        programs can be up to 20,000 characters and are stopped
+                        if they use too much memory.
                       </p>
                     </div>
                   )}
