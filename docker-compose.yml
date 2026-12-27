@@ -25,5 +25,17 @@ services:
       - PISTON_RUN_MEMORY_LIMIT=268435456
     logging:
       options: { max-size: "10m", max-file: "3" }
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      - PORT=4000
+      - NODE_ENV=development          # local testing over http
+      - PISTON_URL=http://piston:2000 # service name, not localhost
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      - piston  
 volumes:
   piston_packages:
