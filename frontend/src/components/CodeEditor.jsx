@@ -1,5 +1,5 @@
 import MonacoEditor from "@monaco-editor/react";
-import { useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 
 function CodeEditor({
   language,
@@ -13,6 +13,23 @@ function CodeEditor({
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
   const remoteDecorations = useRef({});
+
+  // for lanauage fix after refresh
+  const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    if (!isReady) return;
+    const monaco = monacoRef.current;
+    const model = editorRef.current.getModel();
+
+    monaco.editor.setModelLanguage(model, language);
+    // clear old JS/TS underlines
+    ["javascript", "typescript"]
+      .filter((owner) => owner !== language)
+      .forEach((owner) => monaco.editor.setModelMarkers(model, owner, []));
+
+    console.log("editor:", model.getLanguageId(), "app:", language);
+  }, [language, isReady]);
 
   const throttle = (fn, delay = 80) => {
     let timer = null;
@@ -156,23 +173,10 @@ function CodeEditor({
     });
   }, [participants]);
 
-  // Update language dynamically (no editor remount)
-  useEffect(() => {
-    const editor = editorRef.current;
-    const monaco = monacoRef.current;
-
-    if (!editor || !monaco) return;
-
-    const model = editor.getModel();
-    if (!model) return;
-
-    monaco.editor.setModelLanguage(model, language);
-  }, [language]);
-
   return (
     <MonacoEditor
       height="100%"
-      defaultLanguage={language}
+      language={language}
       value={value}
       theme="vs-dark"
       loading={
@@ -184,9 +188,28 @@ function CodeEditor({
         editorRef.current = editor;
         monacoRef.current = monaco;
 
+        setIsReady(true);
+
         if (!readOnly) {
           setupCursorTracking(editor);
         }
+
+        const markerListener = monaco.editor.onDidChangeMarkers(() => {
+          const model = editor.getModel();
+          if (!model) return;
+          if (["javascript", "typescript"].includes(model.getLanguageId()))
+            return;
+
+          ["javascript", "typescript"].forEach((owner) => {
+            const found = monaco.editor.getModelMarkers({
+              owner,
+              resource: model.uri,
+            });
+            if (found.length) monaco.editor.setModelMarkers(model, owner, []);
+          });
+        });
+
+        editor.onDidDispose(() => markerListener.dispose());
       }}
       onChange={(nextValue) => {
         if (readOnly) return;
