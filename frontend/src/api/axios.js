@@ -5,37 +5,62 @@ const api = axios.create({
   withCredentials: true,
 });
 
-// Response interceptor to handle 401 errors and attempt token refresh
+const NO_REFRESH = ["/login", "/register", "/refresh-token"];
+let refreshPromise = null;
+
+const callRefresh = () =>
+  axios.post(
+    `${import.meta.env.VITE_API_URL}/api/v1/users/refresh-token`,
+    {},
+    { withCredentials: true },
+  );
+
+const refreshTokens = () => {
+  if (!refreshPromise) {
+    // the lock also makes other tabs wait their turn
+    refreshPromise = (
+      navigator.locks
+        ? navigator.locks.request("token-refresh", callRefresh)
+        : callRefresh()
+    ).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+};
+
 api.interceptors.response.use(
   (response) => response,
-
   async (error) => {
-    const originalRequest = error.config;
+    const request = error.config;
 
     if (
-      error.response?.status === 401 &&
-      !originalRequest._retry &&
-      !originalRequest.url.includes("refresh-token") &&
-      error.response?.data?.message === "jwt expired"
+      error.response?.status !== 401 ||
+      request._retry ||
+      NO_REFRESH.some((path) => request.url.endsWith(path))
     ) {
-      originalRequest._retry = true;
-
-      try {
-        await axios.post(
-          `${import.meta.env.VITE_API_URL}/api/v1/users/refresh-token`,
-          {},
-          { withCredentials: true },
-        );
-
-        return api(originalRequest);
-      } catch (refreshError) {
-        if (!window.location.pathname.includes("/login")) {
-          window.location.href = "/login";
-        }
-      }
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    request._retry = true;
+
+    try {
+      await refreshTokens();
+    } catch (refreshError) {
+      const isAuthCheck =
+        request.method === "get" && request.url.endsWith("/users/me");
+
+      if (
+        refreshError.response?.status === 401 &&
+        !isAuthCheck &&
+        !window.location.pathname.includes("/login")
+      ) {
+        window.location.href = "/login";
+      }
+      return Promise.reject(error);
+    }
+
+    return api(request);
   },
 );
 
