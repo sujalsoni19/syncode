@@ -1,0 +1,72 @@
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      - PORT=4000
+      - NODE_ENV=production
+      - PISTON_URL=http://piston:2000
+    depends_on:
+      - piston
+    mem_limit: 400m
+    logging:
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:4000/health', res => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+    mem_limit: 100m
+    logging:
+      options: { max-size: "10m", max-file: "3" }
+
+  piston:
+    image: ghcr.io/engineer-man/piston
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "127.0.0.1:2000:2000"
+    volumes:
+      - piston_packages:/piston/packages
+    tmpfs:
+      - /tmp:exec,size=256m
+    mem_limit: 1300m
+    environment:
+      - PISTON_DISABLE_NETWORKING=true
+      - PISTON_MAX_CONCURRENT_JOBS=1
+      - PISTON_OUTPUT_MAX_SIZE=65536
+      - PISTON_MAX_PROCESS_COUNT=64
+      - PISTON_MAX_FILE_SIZE=10000000
+      - PISTON_COMPILE_TIMEOUT=15000
+      - PISTON_COMPILE_CPU_TIME=10000
+      - PISTON_RUN_TIMEOUT=5000
+      - PISTON_RUN_CPU_TIME=3000
+      - PISTON_COMPILE_MEMORY_LIMIT=536870912
+      - PISTON_RUN_MEMORY_LIMIT=268435456
+    logging:
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  caddy_data:
+  piston_packages:

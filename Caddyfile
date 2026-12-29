@@ -1,0 +1,6 @@
+syncode-api.duckdns.org {
+	request_body {
+		max_size 100KB
+	}
+	reverse_proxy backend:4000
+}
