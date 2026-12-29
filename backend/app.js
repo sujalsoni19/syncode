@@ -18,6 +18,11 @@ app.use(express.urlencoded({ extended: true, limit: "16kb" }));
 
 app.use(cookieParser());
 
+// health check endpoint for chcecking if the server is running
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 import userRouter from "./routes/user.route.js";
 
 //http://localhost:4000/api/v1/users/register
